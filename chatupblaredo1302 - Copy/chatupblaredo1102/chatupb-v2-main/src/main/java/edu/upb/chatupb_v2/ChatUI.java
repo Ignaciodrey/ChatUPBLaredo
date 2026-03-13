@@ -6,6 +6,8 @@ import edu.upb.chatupb_v2.bl.message.Contact;
 import edu.upb.chatupb_v2.bl.observer.AbstractObserver;
 
 import javax.swing.*;
+import javax.swing.border.EmptyBorder;
+import javax.swing.border.MatteBorder;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -14,6 +16,14 @@ import java.util.Date;
 import java.util.List;
 
 public class ChatUI extends JFrame {
+
+    // --- COLORES UNIVERSITARIOS Y PROFESIONALES (Azul Oscuro y Blanco) ---
+    private final Color COLOR_PRIMARIO_BLUE = new Color(0, 43, 92); // Azul Marino Oscuro (Institucional)
+    private final Color COLOR_SECUNDARIO_WHITE = Color.WHITE;
+    private final Color COLOR_BG_LIGHT = new Color(240, 244, 248); // Grisáceo muy claro para el fondo
+    private final Color COLOR_BURBUJA_MIA = new Color(210, 230, 255); // Azul muy claro para tus mensajes
+    private final Color COLOR_BURBUJA_OTRO = COLOR_SECUNDARIO_WHITE; // Blanco para la otra persona
+    private final Color COLOR_TEXT_BLUE = new Color(0, 30, 70);
 
     private JTextField txtIpDestino;
     private JTextField txtMiNombre;
@@ -30,32 +40,23 @@ public class ChatUI extends JFrame {
     private JList<Contact> listaContactos;
 
     public ChatUI() {
-        configurarVentana();
-        System.out.println("CARPETA SECRETA DEL PROGRAMA: " + new java.io.File(".").getAbsolutePath());
-
-        //  PERSISTENCIA DEL NOMBRE
+        //  PERSISTENCIA DEL NOMBRE ANTES DE DIBUJAR LA UI
         String nombreGuardado = edu.upb.chatupb_v2.bl.db.ProfileDao.getName();
 
-        // Si el nombre es nulo te lo pide
         if (nombreGuardado == null || nombreGuardado.trim().isEmpty()) {
             nombreGuardado = JOptionPane.showInputDialog(this,
-                    "¡Bienvenido a ChatUPB!\nPor favor, ingresa tu nombre de usuario para continuar:",
+                    "¡Bienvenido a ChatUPB!\nPor favor, ingresa tu nombre de usuario:",
                     "Registro Inicial",
                     JOptionPane.QUESTION_MESSAGE);
 
-            // Si el usuario le da a cancelar o lo deja en blanco, le ponemos uno por defecto
             if (nombreGuardado == null || nombreGuardado.trim().isEmpty()) {
                 nombreGuardado = "Usuario_" + (int)(Math.random() * 1000);
             }
-
-            // Lo guardamos en la BD para que NO te lo vuelva a pedir la próxima vez
             edu.upb.chatupb_v2.bl.db.ProfileDao.saveName(nombreGuardado);
         }
 
-        // Ponemos el nombre Texto
-        txtMiNombre.setText(nombreGuardado);
-        txtMiNombre.setEditable(false); //
-        // ----------------------------------------
+        configurarVentana(nombreGuardado);
+        System.out.println("CARPETA SECRETA DEL PROGRAMA: " + new java.io.File(".").getAbsolutePath());
 
         ChatMediator.getInstance().agregarObservador(new AbstractObserver() {
             @Override
@@ -74,37 +75,59 @@ public class ChatUI extends JFrame {
         ChatMediator.getInstance().iniciarCargaContactos(txtMiNombre.getText());
     }
 
-    private void configurarVentana() {
-        setTitle("Chat P2P - AutoConexión 005");
+    private void configurarVentana(String miNombreStr) {
+        setTitle("Chat P2P - Profesional");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(700, 550);
+        setSize(950, 650);
         setLocationRelativeTo(null);
-        setLayout(new BorderLayout(10, 10));
+        setLayout(new BorderLayout());
 
-        // --- PANEL SUPERIOR ---
-        JPanel panelSup = new JPanel(new GridLayout(2, 3, 5, 5));
-        panelSup.setBorder(BorderFactory.createTitledBorder("Conexión"));
+        // ==========================================
+        // PANEL IZQUIERDO (Contactos y Conexión)
+        // ==========================================
+        JPanel panelIzquierdo = new JPanel(new BorderLayout());
+        panelIzquierdo.setPreferredSize(new Dimension(320, 0));
+        panelIzquierdo.setBorder(new MatteBorder(0, 0, 0, 1, new Color(200, 200, 200)));
 
-        panelSup.add(new JLabel("IP Destino:"));
-        txtIpDestino = new JTextField();
-        panelSup.add(txtIpDestino);
+        // --- HEADER IZQUIERDO (Logo y Perfil) ---
+        JPanel headerIzq = new JPanel(new FlowLayout(FlowLayout.LEFT, 15, 10));
+        headerIzq.setBackground(COLOR_PRIMARIO_BLUE);
+        headerIzq.setPreferredSize(new Dimension(320, 70));
+        headerIzq.setBorder(new EmptyBorder(5, 5, 5, 5));
 
-        btnConectar = new JButton("Conectar");
-        panelSup.add(btnConectar);
+        // LOGO
+        JLabel lblLogo = new JLabel();
+        try {
+            java.net.URL imgURL = ChatUI.class.getResource("logo.png");
+            if (imgURL != null) {
+                ImageIcon icon = new ImageIcon(imgURL);
+                Image scaledImage = icon.getImage().getScaledInstance(45, 45, Image.SCALE_SMOOTH);
+                lblLogo.setIcon(new ImageIcon(scaledImage));
+            } else {
+                lblLogo.setIcon(new AvatarIcon(miNombreStr));
+            }
+        } catch (Exception e) {
+            lblLogo.setIcon(new AvatarIcon(miNombreStr));
+        }
 
-        panelSup.add(new JLabel("Tu Nombre:"));
-        txtMiNombre = new JTextField("Nasho"); // Puedes cambiar tu nombre aquí por defecto
-        panelSup.add(txtMiNombre);
+        txtMiNombre = new JTextField(miNombreStr);
+        txtMiNombre.setEditable(false);
+        txtMiNombre.setBorder(null);
+        txtMiNombre.setOpaque(false);
+        txtMiNombre.setForeground(COLOR_SECUNDARIO_WHITE);
+        txtMiNombre.setFont(new Font("SansSerif", Font.BOLD, 18));
 
-        lblEstado = new JLabel("Listo...");
-        panelSup.add(lblEstado);
+        headerIzq.add(lblLogo);
+        headerIzq.add(txtMiNombre);
+        panelIzquierdo.add(headerIzq, BorderLayout.NORTH);
 
-        add(panelSup, BorderLayout.NORTH);
-
-        // --- PANEL IZQUIERDO ---
+        // --- CENTRO IZQUIERDO (Lista de Contactos) ---
         modeloContactos = new DefaultListModel<>();
         listaContactos = new JList<>(modeloContactos);
         listaContactos.setCellRenderer(new ContactoRenderer());
+        listaContactos.setBackground(COLOR_SECUNDARIO_WHITE);
+        listaContactos.setSelectionBackground(new Color(220, 235, 250));
+        listaContactos.setSelectionForeground(COLOR_PRIMARIO_BLUE);
 
         listaContactos.addMouseListener(new MouseAdapter() {
             @Override
@@ -112,90 +135,175 @@ public class ChatUI extends JFrame {
                 if (e.getClickCount() == 2) {
                     Contact contactoSeleccionado = listaContactos.getSelectedValue();
                     if (contactoSeleccionado != null) {
-
-                        // 1. MAGIA VISUAL: Abrimos el chat y cargamos historial AL INSTANTE
-                        // (Pon aquí los métodos que uses para actualizar tu pantalla)
                         txtIpDestino.setText(contactoSeleccionado.getIp());
+                        lblEstado.setText(contactoSeleccionado.getNombre() + " (" + contactoSeleccionado.getIp() + ")");
                         cargarHistorialDeChat(contactoSeleccionado.getIp());
-
-                        // 2. CONEXIÓN INVISIBLE: Intentamos conectar sin congelar la pantalla
                         new Thread(() -> {
                             try {
-                                // Aquí llamas al método de tu Mediator que intenta la conexión.
-                                // Por ejemplo: ChatMediator.getInstance().conectar(contactoSeleccionado.getIp());
-
-                                // Si conecta, genial.
+                                // ChatMediator.getInstance().conectar(contactoSeleccionado.getIp());
                             } catch (Exception ex) {
-                                // Si lanza error porque el amigo está apagado, ¡no pasa nada!
-                                // La excepción se queda en este hilo fantasma y tu pantalla
-                                // sigue abierta mostrando el historial antiguo sin problemas.
                                 System.out.println("El contacto está offline, pero el historial está disponible.");
                             }
-                        }).start(); // ¡El .start() es clave para que corra en segundo plano!
+                        }).start();
                     }
                 }
             }
         });
 
-        JPanel panelContactos = new JPanel(new BorderLayout());
-        panelContactos.setBorder(BorderFactory.createTitledBorder("Tus Amigos (Auto)"));
-        panelContactos.setPreferredSize(new Dimension(180, 0));
-        panelContactos.add(new JScrollPane(listaContactos), BorderLayout.CENTER);
-        add(panelContactos, BorderLayout.WEST);
+        JScrollPane scrollContactos = new JScrollPane(listaContactos);
+        scrollContactos.setBorder(null);
+        panelIzquierdo.add(scrollContactos, BorderLayout.CENTER);
 
-        // --- PANEL CENTRAL ---
+        // --- SUR IZQUIERDO (Nueva Conexión) ---
+        JPanel panelConexion = new JPanel(new BorderLayout(5, 5));
+        panelConexion.setBackground(COLOR_BG_LIGHT);
+        panelConexion.setBorder(new EmptyBorder(15, 15, 15, 15));
+
+        txtIpDestino = new JTextField();
+        txtIpDestino.setToolTipText("IP del contacto");
+        txtIpDestino.setBorder(BorderFactory.createCompoundBorder(
+                new MatteBorder(1, 1, 1, 1, Color.LIGHT_GRAY),
+                new EmptyBorder(5, 5, 5, 5)));
+
+        btnConectar = new JButton("Conectar");
+        btnConectar.setBackground(COLOR_PRIMARIO_BLUE);
+        btnConectar.setForeground(COLOR_SECUNDARIO_WHITE);
+        btnConectar.setFont(new Font("SansSerif", Font.BOLD, 13));
+        btnConectar.setFocusPainted(false);
+
+        panelConexion.add(new JLabel("Añadir IP:"), BorderLayout.WEST);
+        panelConexion.add(txtIpDestino, BorderLayout.CENTER);
+        panelConexion.add(btnConectar, BorderLayout.EAST);
+        panelIzquierdo.add(panelConexion, BorderLayout.SOUTH);
+
+        add(panelIzquierdo, BorderLayout.WEST);
+
+        // ==========================================
+        // PANEL DERECHO (Chat)
+        // ==========================================
+        JPanel panelDerecho = new JPanel(new BorderLayout());
+
+        // --- HEADER DERECHO (Info del Chat Actual) ---
+        JPanel headerDer = new JPanel(new FlowLayout(FlowLayout.LEFT, 15, 15));
+        headerDer.setBackground(COLOR_SECUNDARIO_WHITE);
+        headerDer.setPreferredSize(new Dimension(0, 70));
+        headerDer.setBorder(new MatteBorder(0, 0, 1, 0, Color.LIGHT_GRAY));
+
+        lblEstado = new JLabel("Selecciona un contacto para iniciar...");
+        lblEstado.setFont(new Font("SansSerif", Font.BOLD, 18));
+        lblEstado.setForeground(COLOR_PRIMARIO_BLUE);
+        headerDer.add(lblEstado);
+        panelDerecho.add(headerDer, BorderLayout.NORTH);
+
+        // --- CENTRO DERECHO (Área de Mensajes) ---
         panelMensajes = new JPanel();
         panelMensajes.setLayout(new BoxLayout(panelMensajes, BoxLayout.Y_AXIS));
-        panelMensajes.setBackground(Color.WHITE);
+        panelMensajes.setBackground(COLOR_BG_LIGHT);
+        panelMensajes.setBorder(new EmptyBorder(10, 10, 10, 10));
 
         scrollChat = new JScrollPane(panelMensajes);
-        scrollChat.setBorder(BorderFactory.createTitledBorder("Chat Privado"));
-        add(scrollChat, BorderLayout.CENTER);
+        scrollChat.setBorder(null);
+        scrollChat.setHorizontalScrollBarPolicy(ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+        panelDerecho.add(scrollChat, BorderLayout.CENTER);
 
-        // --- PANEL INFERIOR ---
-        JPanel panelInf = new JPanel(new BorderLayout(5, 5));
-        txtMensaje = new JTextField();
-        btnEnviar = new JButton("Enviar Mensaje");
-        btnEnviar.setEnabled(false);
+        // --- SUR DERECHO (Input y Botones) ---
+        JPanel panelInf = new JPanel(new BorderLayout(10, 10));
+        panelInf.setBackground(COLOR_SECUNDARIO_WHITE);
+        panelInf.setBorder(BorderFactory.createCompoundBorder(
+                new MatteBorder(1, 0, 0, 0, Color.LIGHT_GRAY),
+                new EmptyBorder(10, 15, 10, 15)));
 
-        // Aquí creamos tu nuevo botón de cobro
-        JButton btnCobrar = new JButton("Generar Cobro");
+        JButton btnCobrar = new JButton("💰 Cobrar");
+        btnCobrar.setFocusPainted(false);
+        btnCobrar.setBackground(new Color(245, 245, 245));
+        btnCobrar.setFont(new Font("SansSerif", Font.BOLD, 13));
         btnCobrar.addActionListener(e -> iniciarFlujoCobro());
 
+        txtMensaje = new JTextField();
+        txtMensaje.setFont(new Font("SansSerif", Font.PLAIN, 15));
+        txtMensaje.setBorder(BorderFactory.createCompoundBorder(
+                new MatteBorder(1, 1, 1, 1, Color.LIGHT_GRAY),
+                new EmptyBorder(8, 12, 8, 12)));
+
+        btnEnviar = new JButton("Enviar");
+        btnEnviar.setBackground(COLOR_PRIMARIO_BLUE);
+        btnEnviar.setForeground(COLOR_SECUNDARIO_WHITE);
+        btnEnviar.setFont(new Font("SansSerif", Font.BOLD, 14));
+        btnEnviar.setEnabled(false);
+        btnEnviar.setFocusPainted(false);
+
+        // NUEVO: BOTÓN DE ADJUNTAR IMAGEN
+        JButton btnAdjuntar = new JButton("📷");
+        btnAdjuntar.setFocusPainted(false);
+        btnAdjuntar.setBackground(COLOR_PRIMARIO_BLUE);
+        btnAdjuntar.setForeground(COLOR_SECUNDARIO_WHITE);
+        btnAdjuntar.setFont(new Font("SansSerif", Font.PLAIN, 14));
+        btnAdjuntar.addActionListener(e -> {
+            JFileChooser fileChooser = new JFileChooser();
+            int result = fileChooser.showOpenDialog(this);
+            if (result == JFileChooser.APPROVE_OPTION) {
+                try {
+                    edu.upb.chatupb_v2.bl.command.ICommand comando =
+                            new edu.upb.chatupb_v2.bl.command.EnviarImagenCommand(fileChooser.getSelectedFile(), "ID");
+                    comando.execute(); // Se ejecuta toda la lógica oscura de Base64
+
+                    // Mostramos la imagen en nuestra propia pantalla usando ImageIO
+                    Image imgOriginal = javax.imageio.ImageIO.read(fileChooser.getSelectedFile());
+                    agregarBurbujaImagen(imgOriginal, 1, txtMiNombre.getText());
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(this, "Error al enviar imagen: " + ex.getMessage());
+                }
+            }
+        });
+
+        // Agrupamos el botón adjuntar y el de enviar
+        JPanel panelBotonesDer = new JPanel(new BorderLayout(5, 0));
+        panelBotonesDer.setOpaque(false);
+        panelBotonesDer.add(btnAdjuntar, BorderLayout.WEST);
+        panelBotonesDer.add(btnEnviar, BorderLayout.EAST);
+
         panelInf.add(btnCobrar, BorderLayout.WEST);
-
         panelInf.add(txtMensaje, BorderLayout.CENTER);
-        panelInf.add(btnEnviar, BorderLayout.EAST);
-        add(panelInf, BorderLayout.SOUTH);
+        panelInf.add(panelBotonesDer, BorderLayout.EAST);
 
-        // --- EVENTOS ---
+        panelDerecho.add(panelInf, BorderLayout.SOUTH);
+
+        add(panelDerecho, BorderLayout.CENTER);
+
+        // --- EVENTOS DE BOTONES ---
         btnConectar.addActionListener(e -> {
             try {
                 ChatMediator.getInstance().conectarEInvitar(txtIpDestino.getText(), txtMiNombre.getText());
-                lblEstado.setText("Conectando / Listo...");
-                btnEnviar.setEnabled(true); // <--- FORZAMOS A QUE TE DEJE ESCRIBIR AQUÍ
+                lblEstado.setText("Conectando con: " + txtIpDestino.getText() + "...");
+                btnEnviar.setEnabled(true);
             } catch (Exception ex) {
                 JOptionPane.showMessageDialog(this, "No se pudo conectar: " + ex.getMessage());
             }
         });
 
-        btnEnviar.addActionListener(e -> {
-            String texto = txtMensaje.getText();
-            if (texto.trim().isEmpty()) return;
+        // Evento Enviar (Click en botón o presionando ENTER en el teclado)
+        Action accionEnviar = new AbstractAction() {
+            @Override
+            public void actionPerformed(java.awt.event.ActionEvent e) {
+                String texto = txtMensaje.getText();
+                if (texto.trim().isEmpty() || !btnEnviar.isEnabled()) return;
 
-            try {
-                String miNombre = txtMiNombre.getText();
-                String ipDestino = txtIpDestino.getText();
+                try {
+                    String miNombre = txtMiNombre.getText();
+                    String ipDestino = txtIpDestino.getText();
 
-                ChatMediator.getInstance().enviarTexto(texto, "ID");
-                edu.upb.chatupb_v2.bl.db.MessageDao.saveMessage(ipDestino, miNombre, texto, true);
+                    ChatMediator.getInstance().enviarTexto(texto, "ID");
+                    edu.upb.chatupb_v2.bl.db.MessageDao.saveMessage(ipDestino, miNombre, texto, true);
 
-                agregarBurbuja(texto, 1, miNombre);
-                txtMensaje.setText("");
-            } catch (Exception ex) {
-                JOptionPane.showMessageDialog(this, "Error al enviar mensaje");
+                    agregarBurbuja(texto, 1, miNombre);
+                    txtMensaje.setText("");
+                } catch (Exception ex) {
+                    JOptionPane.showMessageDialog(ChatUI.this, "Error al enviar mensaje");
+                }
             }
-        });
+        };
+        btnEnviar.addActionListener(accionEnviar);
+        txtMensaje.addActionListener(accionEnviar); // Permite enviar con la tecla Enter
     }
 
     private void agregarBurbuja(String texto, int tipo, String nombreUsuario) {
@@ -203,47 +311,43 @@ public class ChatUI extends JFrame {
 
         int alineacion = (tipo == 1) ? FlowLayout.RIGHT : (tipo == 0 ? FlowLayout.LEFT : FlowLayout.CENTER);
         JPanel linea = new JPanel(new FlowLayout(alineacion));
-        linea.setBackground(Color.WHITE);
+        linea.setOpaque(false); // Transparente para que se vea el fondo claro del chat
 
         if (tipo == 2) {
             JLabel lblSistema = new JLabel(texto + " (" + horaActual + ")");
             lblSistema.setForeground(Color.GRAY);
-            lblSistema.setFont(new Font("SansSerif", Font.ITALIC, 11));
+            lblSistema.setFont(new Font("SansSerif", Font.ITALIC, 12));
             linea.add(lblSistema);
         } else {
-            JPanel panelBurbuja = new JPanel();
+            // USAMOS NUESTRO PANEL REDONDEADO PARA BURBUJAS OVALADAS
+            RoundedPanel panelBurbuja = new RoundedPanel(20, (tipo == 1) ? COLOR_BURBUJA_MIA : COLOR_BURBUJA_OTRO);
             panelBurbuja.setLayout(new BoxLayout(panelBurbuja, BoxLayout.Y_AXIS));
-            panelBurbuja.setBorder(BorderFactory.createEmptyBorder(5, 10, 5, 10));
-            panelBurbuja.setBackground((tipo == 1) ? new Color(220, 248, 198) : new Color(240, 240, 240));
+            panelBurbuja.setBorder(new EmptyBorder(10, 15, 10, 15)); // Espaciado interno de la burbuja
 
-            JLabel lblTexto = new JLabel(texto);
-            lblTexto.setFont(new Font("SansSerif", Font.PLAIN, 13));
+            JLabel lblTexto = new JLabel("<html><p style=\"width: 220px;\">" + texto + "</p></html>");
+            lblTexto.setFont(new Font("SansSerif", Font.PLAIN, 15));
+            lblTexto.setForeground((tipo == 1) ? COLOR_TEXT_BLUE : Color.BLACK);
 
             JLabel lblHora = new JLabel(horaActual);
-            lblHora.setFont(new Font("SansSerif", Font.PLAIN, 9));
+            lblHora.setFont(new Font("SansSerif", Font.PLAIN, 10));
             lblHora.setForeground(Color.GRAY);
 
-            // --- MAGIA DEL DOBLE CHECK (Se alinea a la derecha junto a la hora) ---
-            JPanel panelHoraYCheck = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
-            panelHoraYCheck.setOpaque(false); // Transparente para no tapar la burbuja verde
+            JPanel panelHoraYCheck = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+            panelHoraYCheck.setOpaque(false);
             panelHoraYCheck.add(lblHora);
 
             if (tipo == 1) {
-                // Cuando actualices tu base de datos, cámbialo por la variable de tu BD.
                 boolean estaLeido = true;
-
                 JLabel lblCheck = new JLabel(estaLeido ? "✓✓" : "✓");
-                // Azul estilo WhatsApp si está leído, gris si no
                 lblCheck.setForeground(estaLeido ? new Color(52, 183, 241) : Color.GRAY);
-                lblCheck.setFont(new Font("SansSerif", Font.BOLD, 10));
-
+                lblCheck.setFont(new Font("SansSerif", Font.BOLD, 12));
                 panelHoraYCheck.add(lblCheck);
             }
             panelHoraYCheck.setAlignmentX(Component.RIGHT_ALIGNMENT);
-            // ----------------------------------------------------------------------
 
             panelBurbuja.add(lblTexto);
-            panelBurbuja.add(panelHoraYCheck); // Agregamos el panel combinado de hora + check
+            panelBurbuja.add(Box.createVerticalStrut(4));
+            panelBurbuja.add(panelHoraYCheck);
 
             if (tipo == 1) {
                 linea.add(panelBurbuja);
@@ -251,12 +355,68 @@ public class ChatUI extends JFrame {
                 String nombreParaAvatar = (nombreUsuario == null || nombreUsuario.trim().isEmpty()) ? "Amigo" : nombreUsuario;
                 JLabel lblAvatar = new JLabel(new AvatarIcon(nombreParaAvatar));
                 linea.add(lblAvatar);
-                linea.add(Box.createHorizontalStrut(5));
+                linea.add(Box.createHorizontalStrut(8));
                 linea.add(panelBurbuja);
             }
         }
 
         panelMensajes.add(linea);
+        panelMensajes.add(Box.createVerticalStrut(5));
+        panelMensajes.revalidate();
+        panelMensajes.repaint();
+
+        SwingUtilities.invokeLater(() -> {
+            JScrollBar vertical = scrollChat.getVerticalScrollBar();
+            vertical.setValue(vertical.getMaximum());
+        });
+    }
+
+    private void agregarBurbujaImagen(Image imgOriginal, int tipo, String nombreUsuario) {
+        String horaActual = new SimpleDateFormat("HH:mm").format(new Date());
+        int alineacion = (tipo == 1) ? FlowLayout.RIGHT : FlowLayout.LEFT;
+        JPanel linea = new JPanel(new FlowLayout(alineacion));
+        linea.setOpaque(false);
+
+        // Escalamos la imagen para que no ocupe toda la pantalla (Max 250px de ancho)
+        int width = imgOriginal.getWidth(null);
+        int height = imgOriginal.getHeight(null);
+        if (width > 250) {
+            height = (height * 250) / width;
+            width = 250;
+        }
+        Image scaledImg = imgOriginal.getScaledInstance(width, height, Image.SCALE_SMOOTH);
+
+        RoundedPanel panelBurbuja = new RoundedPanel(20, (tipo == 1) ? COLOR_BURBUJA_MIA : COLOR_BURBUJA_OTRO);
+        panelBurbuja.setLayout(new BoxLayout(panelBurbuja, BoxLayout.Y_AXIS));
+        panelBurbuja.setBorder(new EmptyBorder(10, 10, 10, 10));
+
+        // Metemos la imagen en un JLabel
+        JLabel lblImagen = new JLabel(new ImageIcon(scaledImg));
+
+        JLabel lblHora = new JLabel(horaActual);
+        lblHora.setFont(new Font("SansSerif", Font.PLAIN, 10));
+        lblHora.setForeground(Color.GRAY);
+        JPanel panelHora = new JPanel(new FlowLayout(FlowLayout.RIGHT, 4, 0));
+        panelHora.setOpaque(false);
+        panelHora.add(lblHora);
+        panelHora.setAlignmentX(Component.RIGHT_ALIGNMENT);
+
+        panelBurbuja.add(lblImagen);
+        panelBurbuja.add(Box.createVerticalStrut(4));
+        panelBurbuja.add(panelHora);
+
+        if (tipo == 1) {
+            linea.add(panelBurbuja);
+        } else {
+            String nombreParaAvatar = (nombreUsuario == null || nombreUsuario.trim().isEmpty()) ? "Amigo" : nombreUsuario;
+            JLabel lblAvatar = new JLabel(new AvatarIcon(nombreParaAvatar));
+            linea.add(lblAvatar);
+            linea.add(Box.createHorizontalStrut(8));
+            linea.add(panelBurbuja);
+        }
+
+        panelMensajes.add(linea);
+        panelMensajes.add(Box.createVerticalStrut(5));
         panelMensajes.revalidate();
         panelMensajes.repaint();
 
@@ -282,10 +442,27 @@ public class ChatUI extends JFrame {
             String texto = fila[1];
             boolean esMio = fila[2].equals("true");
 
-            if (esMio) {
-                agregarBurbuja(texto, 1, txtMiNombre.getText());
+            if (texto != null && texto.startsWith("[IMG]")) {
+                String base64 = texto.substring(5);
+                try {
+                    byte[] imageBytes = java.util.Base64.getDecoder().decode(base64);
+                    java.io.ByteArrayInputStream bis = new java.io.ByteArrayInputStream(imageBytes);
+                    java.awt.Image imgDecodificada = javax.imageio.ImageIO.read(bis);
+
+                    String nombreAUsar = esMio ? txtMiNombre.getText() : (nombreBD != null ? nombreBD : "Amigo");
+
+                    agregarBurbujaImagen(imgDecodificada, esMio ? 1 : 0, nombreAUsar);
+
+                } catch (Exception e) {
+                    String nombreAUsar = esMio ? txtMiNombre.getText() : (nombreBD != null ? nombreBD : "Amigo");
+                    agregarBurbuja("📷 [Imagen ya no disponible]", esMio ? 1 : 0, nombreAUsar);
+                }
             } else {
-                agregarBurbuja(texto, 0, nombreBD != null ? nombreBD : "Amigo");
+                if (esMio) {
+                    agregarBurbuja(texto, 1, txtMiNombre.getText());
+                } else {
+                    agregarBurbuja(texto, 0, nombreBD != null ? nombreBD : "Amigo");
+                }
             }
         }
 
@@ -304,7 +481,7 @@ public class ChatUI extends JFrame {
             try {
                 ChatMediator.getInstance().responderInvitacion(resp == JOptionPane.YES_OPTION, txtMiNombre.getText(), inv);
                 if (resp == JOptionPane.YES_OPTION) {
-                    lblEstado.setText("Conectado con: " + inv.getNombre());
+                    lblEstado.setText(inv.getNombre() + " (Conectado)");
                     btnEnviar.setEnabled(true);
                     cargarHistorialChat(txtIpDestino.getText());
                 }
@@ -312,13 +489,13 @@ public class ChatUI extends JFrame {
 
         } else if (msg instanceof AceptacionInvitacion) {
             AceptacionInvitacion acc = (AceptacionInvitacion) msg;
-            lblEstado.setText("Conectado con: " + acc.getNombre());
+            lblEstado.setText(acc.getNombre() + " (Conectado)");
             btnEnviar.setEnabled(true);
             cargarHistorialChat(txtIpDestino.getText());
 
         } else if (msg instanceof AceptacionSaludo) {
             AceptacionSaludo acc = (AceptacionSaludo) msg;
-            lblEstado.setText("Conectado (Vía 005) con: " + acc.getNombre());
+            lblEstado.setText(acc.getNombre() + " (Reconectado)");
             btnEnviar.setEnabled(true);
             cargarHistorialChat(txtIpDestino.getText());
 
@@ -329,32 +506,69 @@ public class ChatUI extends JFrame {
 
         } else if (msg instanceof MensajeTexto) {
             MensajeTexto msj = (MensajeTexto) msg;
-            System.out.println(msj.getIdMensaje());
-            System.out.println(msj.getIdUsuario());
-            // Si estamos mirando el chat AHORITA, enviamos el 008 de inmediato (Leído en tiempo real)
             String ipActual = txtIpDestino.getText();
             if (!ipActual.isEmpty()) {
                 cargarHistorialChat(ipActual);
                 try {
-                    // ¡Enviamos el doble check azul a tu amigo!
                     ChatMediator.getInstance().enviarConfirmacion(msj.getIdMensaje());
                 } catch (Exception ex) {}
             }
 
         } else if (msg instanceof ConfirmacionLectura) {
             ConfirmacionLectura conf = (ConfirmacionLectura) msg;
-
             edu.upb.chatupb_v2.bl.db.MessageDao.marcarComoLeido(conf.getIdMensaje());
-
-            // Recargamos el chat ||
             String ipActual = txtIpDestino.getText();
             if (!ipActual.isEmpty()) {
                 cargarHistorialChat(ipActual);
             }
+
+            // NUEVO: RECEPCIÓN DE IMAGEN
+        } else if (msg instanceof MensajeImagen) {
+            MensajeImagen msgImg = (MensajeImagen) msg;
+            try {
+                // Decodificamos el Base64 que llegó por la red y lo convertimos a Imagen real
+                byte[] imageBytes = java.util.Base64.getDecoder().decode(msgImg.getBase64Image());
+                java.io.ByteArrayInputStream bis = new java.io.ByteArrayInputStream(imageBytes);
+                Image imgDecodificada = javax.imageio.ImageIO.read(bis);
+
+                String nombreRemitente = msgImg.getIdUsuario();
+                if (nombreRemitente == null || nombreRemitente.isEmpty()) nombreRemitente = "Amigo";
+
+                agregarBurbujaImagen(imgDecodificada, 0, nombreRemitente);
+            } catch (Exception e) {
+                System.out.println("Error decodificando la imagen entrante.");
+            }
         }
     }
 
-    //RENDERIZADORES DE DISEÑO
+    private void cargarHistorialDeChat(String ipContacto) {
+        cargarHistorialChat(ipContacto);
+    }
+
+    // ==========================================
+    // CLASES DE UI PERSONALIZADAS
+    // ==========================================
+
+    private class RoundedPanel extends JPanel {
+        private int radius;
+        private Color backgroundColor;
+
+        public RoundedPanel(int radius, Color bgColor) {
+            this.radius = radius;
+            this.backgroundColor = bgColor;
+            setOpaque(false);
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            super.paintComponent(g);
+            Dimension arcs = new Dimension(radius, radius);
+            Graphics2D graphics = (Graphics2D) g;
+            graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            graphics.setColor(backgroundColor);
+            graphics.fillRoundRect(0, 0, getWidth() - 1, getHeight() - 1, arcs.width, arcs.height);
+        }
+    }
 
     private class AvatarIcon implements Icon {
         private final String letra;
@@ -373,7 +587,7 @@ public class ChatUI extends JFrame {
             g2.setColor(colorFondo);
             g2.fillOval(x, y, getIconWidth(), getIconHeight());
             g2.setColor(Color.WHITE);
-            g2.setFont(new Font("SansSerif", Font.BOLD, 16));
+            g2.setFont(new Font("SansSerif", Font.BOLD, 18));
             FontMetrics fm = g2.getFontMetrics();
             int stringWidth = fm.stringWidth(letra);
             int stringAscent = fm.getAscent();
@@ -383,8 +597,8 @@ public class ChatUI extends JFrame {
             g2.dispose();
         }
 
-        @Override public int getIconWidth() { return 35; }
-        @Override public int getIconHeight() { return 35; }
+        @Override public int getIconWidth() { return 45; }
+        @Override public int getIconHeight() { return 45; }
     }
 
     private class ContactoRenderer extends DefaultListCellRenderer {
@@ -393,34 +607,14 @@ public class ChatUI extends JFrame {
             JLabel label = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
             if (value instanceof Contact) {
                 Contact c = (Contact) value;
-                label.setText(c.getNombre());
-                label.setIcon(new CirculoIcono(c.isOnline() ? Color.GREEN : Color.RED));
+                label.setText(c.getNombre() + " (" + c.getIp() + ")");
+                label.setIcon(new CirculoIcono(c.isOnline() ? new Color(0, 200, 80) : Color.RED));
+                label.setBorder(new EmptyBorder(12, 15, 12, 15));
+                label.setFont(new Font("SansSerif", Font.PLAIN, 15));
             }
             return label;
         }
     }
-    private void cargarHistorialDeChat(String ipContacto) {
-        panelMensajes.removeAll();
-        List<String[]> historial = edu.upb.chatupb_v2.bl.db.MessageDao.getHistory(ipContacto);
-
-        for (String[] fila : historial) {
-            String nombre = fila[0];
-            String texto = fila[1];
-            boolean esMio = Boolean.parseBoolean(fila[2]);
-
-            int tipoBurbuja = esMio ? 1 : 0;
-
-            agregarBurbuja(texto, tipoBurbuja, nombre);
-        }
-
-        panelMensajes.revalidate();
-        panelMensajes.repaint();
-        SwingUtilities.invokeLater(() -> {
-            JScrollBar vertical = scrollChat.getVerticalScrollBar();
-            vertical.setValue(vertical.getMaximum());
-        });
-    }
-
 
     private class CirculoIcono implements Icon {
         private final Color color;
@@ -429,15 +623,13 @@ public class ChatUI extends JFrame {
             Graphics2D g2 = (Graphics2D) g;
             g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g2.setColor(color);
-            g2.fillOval(x, y + 2, 10, 10);
+            g2.fillOval(x, y + 2, 12, 12);
         }
         @Override public int getIconWidth() { return 15; }
         @Override public int getIconHeight() { return 15; }
     }
 
-    // (PATRÓN STRATEGY)
     public void iniciarFlujoCobro() {
-        // VENTANA 1: Preguntar metodo de cobro
         String[] opciones = {"FIAT (Bs / USD)", "CRYPTO"};
         int eleccion = JOptionPane.showOptionDialog(this,
                 "¿Qué método de cobro deseas generar?",
@@ -446,17 +638,15 @@ public class ChatUI extends JFrame {
                 JOptionPane.QUESTION_MESSAGE,
                 null, opciones, opciones[0]);
 
-        if (eleccion == -1) return; // Si el usuario cierra la ventana, cancelamos
+        if (eleccion == -1) return;
 
-        // VENTANA 2: Preguntar el importe
         String importeStr = JOptionPane.showInputDialog(this,
                 "Ingresa el importe a cobrar:",
                 "Monto del Cobro",
                 JOptionPane.QUESTION_MESSAGE);
 
-        if (importeStr == null || importeStr.trim().isEmpty()) return; // Canceló o dejó vacío
+        if (importeStr == null || importeStr.trim().isEmpty()) return;
 
-        // Convertir el texto a número
         double importe = 0;
         try {
             importe = Double.parseDouble(importeStr);
@@ -465,17 +655,14 @@ public class ChatUI extends JFrame {
             return;
         }
 
-        // APLICAMOS LA ESTRATEGIA SEGÚN LA ELECCIÓN
         edu.upb.chatupb_v2.bl.strategy.ICobros estrategiaDeCobro;
 
-        if (eleccion == 0) { // Eligió FIAT
+        if (eleccion == 0) {
             estrategiaDeCobro = new edu.upb.chatupb_v2.bl.strategy.CobroFiatIMPL();
-        } else { // Eligió CRYPTO
+        } else {
             estrategiaDeCobro = new edu.upb.chatupb_v2.bl.strategy.CobroCriptoIMPL();
         }
 
-        // VENTANA 3: Ejecutar el cobro (El Strategy se encarga de mostrar el QR con o sin red)
         estrategiaDeCobro.cobrar(this, importe);
     }
-
 }

@@ -126,7 +126,6 @@ public class ChatMediator extends AbstractObservable {
 
     public void enviarTexto(String texto, String miIdUsuario) throws Exception {
         if (clienteActivo != null) {
-            // Ahora sí está claro: le pasamos tu ID oficial para que viaje en el 007
             MensajeTexto msg = new MensajeTexto(miIdUsuario, texto);
             clienteActivo.send(msg.generarTrama());
         }
@@ -151,29 +150,33 @@ public class ChatMediator extends AbstractObservable {
                 return;
             }
             this.clienteActivo = sender;
-
             Invitacion inv = (Invitacion) msg;
-            ContactDao.addOrUpdateContact(sender.getIp(), inv.getNombre());
 
             boolean esAmigo = false;
-            for (Contact c : ContactDao.getAllContacts()) {
-                if (c.getIp().equals(sender.getIp())) { esAmigo = true; break; }
+            for (edu.upb.chatupb_v2.bl.message.Contact c : edu.upb.chatupb_v2.bl.db.ContactDao.getAllContacts()) {
+                if (c.getIp().equals(sender.getIp())) {
+                    esAmigo = true;
+                    break;
+                }
             }
+
             if (esAmigo) {
+
+                edu.upb.chatupb_v2.bl.db.ContactDao.addOrUpdateContact(sender.getIp(), inv.getNombre());
                 try {
-                    // Obtenemos tu nombre real para enviarlo en la aceptación
                     String miNombre = edu.upb.chatupb_v2.bl.db.ProfileDao.getName();
-                    if (miNombre == null || miNombre.isEmpty()) miNombre = "Ignacio";
+                    if (miNombre == null || miNombre.isEmpty()) miNombre = "MiNombre";
 
                     sender.send(new AceptacionInvitacion("ID", miNombre).generarTrama());
                     contactosOnline.put(sender.getIp(), true);
                     notificarEstadoContactos();
                     notificarObservadores(new AceptacionInvitacion("ID", sender.getIp()));
                 } catch (Exception e) {}
-                return;
+                return; // Cortamos aquí para que la ventana de "Aceptar" no salga en pantalla
             }
 
         } else if (msg instanceof AceptacionInvitacion) {
+            // ... (el resto de tu código sigue normal a partir de aquí)
             this.clienteActivo = sender;
             ContactDao.addOrUpdateContact(sender.getIp(), ((AceptacionInvitacion)msg).getNombre());
             contactosOnline.put(sender.getIp(), true);
@@ -210,15 +213,52 @@ public class ChatMediator extends AbstractObservable {
             );
 
             System.out.println(sender.getIp() + txtMsg.getIdUsuario() + txtMsg.getTexto() + "ESTO ESTOY ENVIANDO");
+        } else if (msg instanceof MensajeImagen) {
+            this.clienteActivo = sender;
+            MensajeImagen imgMsg = (MensajeImagen) msg;
+
+            // ¡NUEVO! Guardamos la imagen en el historial del amigo con la etiqueta [IMG]
+            edu.upb.chatupb_v2.bl.db.MessageDao.saveMessage(
+                    sender.getIp(),
+                    imgMsg.getIdUsuario(),
+                    "[IMG]" + imgMsg.getBase64Image(),
+                    false
+            );
+
+            notificarObservadores(msg); // Avisa a la pantalla que llegó una imagen
+            return;
         }
 
         notificarObservadores(msg);
     }
 
-    public void enviarConfirmacion(String idMensaje) throws Exception {
+    public void enviarConfirmacion(String idMensajeOriginal) throws Exception {
         if (clienteActivo != null) {
-            ConfirmacionLectura conf = new ConfirmacionLectura(idMensaje);
+            // Obtenemos tu nombre/ID
+            String miNombre = edu.upb.chatupb_v2.bl.db.ProfileDao.getName();
+            if (miNombre == null || miNombre.isEmpty()) miNombre = "ID";
+
+            // Generamos el protocolo 012: id_user, id_run (el id del msj), y la palabra "Mensaje" (o "Leido")
+            ConfirmacionLectura conf = new ConfirmacionLectura(miNombre, idMensajeOriginal, "Leido");
             clienteActivo.send(conf.generarTrama());
+        }
+    }
+    public void enviarMensajeImagen(MensajeImagen msg) throws Exception {
+        if (clienteActivo != null) {
+            clienteActivo.send(msg.generarTrama());
+
+            // ¡NUEVO! Guardamos NUESTRA propia imagen en el historial
+            String miNombre = edu.upb.chatupb_v2.bl.db.ProfileDao.getName();
+            if (miNombre == null || miNombre.isEmpty()) miNombre = "ID";
+
+            edu.upb.chatupb_v2.bl.db.MessageDao.saveMessage(
+                    clienteActivo.getIp(),
+                    miNombre,
+                    "[IMG]" + msg.getBase64Image(),
+                    true
+            );
+        } else {
+            throw new Exception("No hay conexión activa");
         }
     }
 
